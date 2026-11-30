@@ -2,8 +2,9 @@ package controller;
 
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.util.ArrayList;
-import java.util.List;
+import java.lang.reflect.Method;
+import java.util.HashMap;
+import java.util.Map;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServlet;
@@ -13,17 +14,14 @@ import utils.Utilitaire;
 
 public class ControllerServlet extends HttpServlet {
 
-    List<String> listController = new ArrayList<>();
+    Map<String, Method> listMethods = new HashMap<>();
 
     @Override 
     public void init() throws ServletException {
         String packageName = getServletConfig().getInitParameter("controller-package");
         Utilitaire util = new Utilitaire();
         try {
-            List<Class<?>> controllers = util.getClasseAnnoter(packageName, annotation.Controller.class);
-            for (Class<?> class1 : controllers) {
-                listController.add(class1.getName());
-            }
+            listMethods = util.getMapping(packageName, annotation.Controller.class);
         } catch (Exception e) {
             throw new ServletException(e);
         }
@@ -31,16 +29,33 @@ public class ControllerServlet extends HttpServlet {
 
     private void processRequest(HttpServletRequest req, HttpServletResponse rep) 
     throws ServletException, IOException {
-        StringBuffer url = req.getRequestURL();
+        String url = req.getRequestURI();
+        String context = req.getContextPath();
+        String mapping = url.substring(context.length());
+
         rep.setContentType("text/plain");
         rep.setCharacterEncoding("UTF-8");
 
         PrintWriter out = rep.getWriter();
-        out.println(url);
-        out.println("Classe Controller");
 
-        for (String string : listController) {
-            out.println(string);
+        Method methode = listMethods.get(mapping);
+
+        if(methode != null) {
+            out.println("URL trouvee: "+mapping);
+            out.println("Classe: "+methode.getDeclaringClass().getName());
+            out.println("Methode: "+methode.getName());
+        } else {
+            out.println("URL non trouvée : " + mapping);
+            out.println();
+            out.println("URLs disponibles :");
+
+            for (Map.Entry<String, Method> entry : listMethods.entrySet()) {
+                out.println(entry.getKey()
+                        + " -> "
+                        + entry.getValue().getDeclaringClass().getSimpleName()
+                        + "."
+                        + entry.getValue().getName());
+            }
         }
     }
 

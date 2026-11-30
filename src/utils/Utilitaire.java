@@ -2,9 +2,14 @@ package utils;
 
 import java.io.File;
 import java.lang.annotation.Annotation;
+import java.lang.reflect.Method;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+
+import annotation.UrlMap;
 
 public class Utilitaire {
 
@@ -41,4 +46,31 @@ public class Utilitaire {
         }
         return  classesAnnotees;
     }
+
+    public Map<String, Method> getMapping(String nomPackage, Class<? extends Annotation> annotation)
+    throws Exception {
+        Map<String, Method> mapping = new HashMap<>();
+
+        List<Class<?>> classes = getClasseAnnoter(nomPackage,annotation);
+
+        for(Class<?> classe : classes) {
+            for(Method methode : classe.getMethods()) {
+                if(methode.isAnnotationPresent(UrlMap.class)) {
+                    String url = methode.getAnnotation(UrlMap.class).value();
+                    if(mapping.containsKey(url)) {
+                        Method met = mapping.get(url);
+                        throw new Exception(
+                            "URL "+url+" deja declarer dans "
+                            + met.getDeclaringClass().getName()+"."
+                            + met.getName()+ " et "
+                            +classe.getName()+"."+met.getName()
+                        );
+                    }
+                    mapping.put(url,methode);
+                }
+            }
+        }
+        return mapping;
+    }
+
 }
