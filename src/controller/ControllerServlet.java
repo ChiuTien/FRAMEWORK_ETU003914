@@ -10,18 +10,19 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import utils.MethodMap;
 import utils.Utilitaire;
 
 public class ControllerServlet extends HttpServlet {
 
-    Map<String, Method> listMethods = new HashMap<>();
+    Map<MethodMap, Method> listMethods = new HashMap<>();
 
     @Override 
     public void init() throws ServletException {
         String packageName = getServletConfig().getInitParameter("controller-package");
         Utilitaire util = new Utilitaire();
         try {
-            listMethods = util.getMapping(packageName, annotation.Controller.class);
+            listMethods = util.getMappingMethod(packageName, annotation.Controller.class);
         } catch (Exception e) {
             throw new ServletException(e);
         }
@@ -29,27 +30,53 @@ public class ControllerServlet extends HttpServlet {
 
     private void processRequest(HttpServletRequest req, HttpServletResponse rep) 
     throws ServletException, IOException {
-        String url = req.getRequestURI();
-        String context = req.getContextPath();
-        String mapping = url.substring(context.length());
+        String requestUri = req.getRequestURI();
+        String contextPath = req.getContextPath();
+        String url = requestUri.substring(contextPath.length());
+
+        String httpMethod = req.getMethod();
+
+        MethodMap key = new MethodMap(url,httpMethod);
 
         rep.setContentType("text/plain");
         rep.setCharacterEncoding("UTF-8");
 
         PrintWriter out = rep.getWriter();
 
-        Method methode = listMethods.get(mapping);
+        Method methode = listMethods.get(key);
 
-        if(methode != null) {
-            out.println("URL trouvee: "+mapping);
-            out.println("Classe: "+methode.getDeclaringClass().getName());
-            out.println("Methode: "+methode.getName());
+
+        if (methode != null) {
+
+            out.println("Route trouvée");
+            out.println("----------------");
+            out.println("URL : " + url);
+            out.println("HTTP : " + httpMethod);
+            out.println("Classe : " + methode.getDeclaringClass().getName());
+            out.println("Méthode : " + methode.getName());
+
+            try {
+                Object controller = methode.getDeclaringClass()
+                        .getDeclaredConstructor()
+                        .newInstance();
+                Object retour = methode.invoke(controller);
+                out.println("Retour = " + retour);
+            } catch (Exception e) {
+                throw new ServletException(e);
+            }
+
         } else {
-            out.println("URL non trouvée : " + mapping);
-            out.println();
-            out.println("URLs disponibles :");
 
-            for (Map.Entry<String, Method> entry : listMethods.entrySet()) {
+            out.println("Route introuvable");
+            out.println("-----------------");
+            out.println("URL demandée : " + url);
+            out.println("HTTP : " + httpMethod);
+
+            out.println();
+            out.println("Routes enregistrées :");
+
+            for (Map.Entry<MethodMap, Method> entry : listMethods.entrySet()) {
+
                 out.println(entry.getKey()
                         + " -> "
                         + entry.getValue().getDeclaringClass().getSimpleName()
