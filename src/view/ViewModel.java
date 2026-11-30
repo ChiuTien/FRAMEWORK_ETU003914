@@ -3,11 +3,11 @@ package view;
 import java.util.HashMap;
 import java.util.Map;
 
-public class ModelAndView {
+public class ViewModel {
     private String view;
     private Map<String, Object> attributes;
 
-    public ModelAndView(String view) {
+    public ViewModel(String view) {
         this.view = view;
         this.attributes = new HashMap<>();
     }

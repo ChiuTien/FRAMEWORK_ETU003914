@@ -12,7 +12,11 @@ jar cf FRAMEWORK_CHIU.jar -C bin/classes .
 
 cp FRAMEWORK_CHIU.jar /home/chiu/Documents/ITU/L3/S5/Mr_Naina/SPRINT/Perso/TestFramework_ETU003914/webapp/WEB-INF/lib/
 
+echo "Copie reussi"
+
 mv FRAMEWORK_CHIU.jar /home/chiu/Documents/ITU/L3/S5/Mr_Naina/SPRINT/Perso/TestFramework_ETU003914/lib/
+
+echo "Deplacement reussi"
 
 cd /home/chiu/Documents/ITU/L3/S5/Mr_Naina/SPRINT/Perso/TestFramework_ETU003914/
 
