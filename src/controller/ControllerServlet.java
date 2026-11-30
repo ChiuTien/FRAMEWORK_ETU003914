@@ -6,13 +6,18 @@ import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import annotation.Json;
+import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import utils.MethodMap;
-import view.ModelAndView;
+import view.ViewModel;
 
 public class ControllerServlet extends HttpServlet {
 
@@ -26,12 +31,23 @@ public class ControllerServlet extends HttpServlet {
     public void init() throws ServletException {
         ServletContext context = getServletContext();
         Object mapping = context.getAttribute("mapping");
-        prefixe = "/WEB-INF/views/";
-        suffixe = ".jsp";
-        if(mapping != null && mapping instanceof Map) {
+
+        prefixe = context.getInitParameter("prefixe");
+        suffixe = context.getInitParameter("suffixe");
+
+        if(prefixe == null || prefixe.isBlank()) {
+            prefixe = "/WEB-INF/views/";
+        } else if(!prefixe.startsWith("/")) {
+            prefixe = "/"+prefixe;
+        }
+        if(!prefixe.endsWith("/")) {
+            prefixe += "/";
+        }
+        if(suffixe == null) {
+            suffixe = ".jsp";
+        }
+        if(mapping instanceof Map) {
             listMethods = (Map<MethodMap, Method>) mapping;
-        } else {
-            listMethods = new HashMap<>();
         }
     }
 
@@ -41,59 +57,132 @@ public class ControllerServlet extends HttpServlet {
         String contextPath = req.getContextPath();
         String url = requestUri.substring(contextPath.length());
 
-        String httpMethod = req.getMethod();
+        if(!url.startsWith("/")) {
+            url = "/"+url;
+        }
+        if(url.length() > 1 && url.endsWith("/")) {
+            url = url.substring(0, url.length() - 1);
+        }
+
+        String httpMethod = req.getMethod().toUpperCase();
 
         MethodMap key = new MethodMap(url,httpMethod);
 
         Method methode = listMethods.get(key);
 
         if(methode == null) {
-            rep.setContentType("text/plain;charset=UTF-8");
-            PrintWriter out = rep.getWriter();
-
-            out.println("Route introuvable");
-            out.println("-----------------");
-            out.println("URL : " + url);
-            out.println("Méthode HTTP : " + httpMethod);
-            out.println();
-            out.println("outes enregistrées :");
-            for (Map.Entry<MethodMap, Method> entry : listMethods.entrySet()) {
-                out.println(entry.getKey()
-                        + " -> "
-                        + entry.getValue().getDeclaringClass().getSimpleName()
-                        + "."
-                        + entry.getValue().getName());
-            }
+            routeNonTrouver(rep, url, httpMethod);
             return;
         }
 
         try {
             Object controller = methode.getDeclaringClass().getDeclaredConstructor().newInstance();
             Object retour = methode.invoke(controller);
-            if(retour instanceof ModelAndView) {
-                ModelAndView mv = (ModelAndView) retour;
-                if(mv.getAttributes() != null) {
-                    for (Map.Entry<String, Object> entry : mv.getAttributes().entrySet()) {
-                        req.setAttribute(entry.getKey(), entry.getValue());
-                    }   
-                }
-                String jsp = prefixe+mv.getView()+suffixe;
-                System.out.println("Redirection vers: "+jsp);
-                if(getServletContext().getResource(jsp) == null) {
-                    throw new ServletException(
-                        "La vue JSP "+jsp+" est introuvable \n"
-                            +"Verifier que le fichier existe dans: src/webapp"+jsp
-                    );
-                }
-                req.getRequestDispatcher(jsp).forward(req, rep);
-                return ;
+
+            if(methode.isAnnotationPresent(Json.class)) {
+                reponseJson(rep, retour);
+            } else if(retour instanceof ViewModel) {
+                reponseVue(req, rep, null);
+            } else {
+                reponseText(rep, retour);
             }
-            rep.setContentType("text/plain;charset=UTF-8");
-            rep.getWriter().println(retour);
         } catch (Exception e) {
             throw new ServletException(e);
         }
 
+    }
+
+    private void routeNonTrouver(HttpServletResponse rep, String url, String httpMethod)
+    throws IOException {    
+        rep.setStatus(HttpServletResponse.SC_NOT_FOUND);
+        rep.setContentType("text/plain;charset=UTF-8");
+
+        PrintWriter out = rep.getWriter();
+
+        out.println("Route introuvable");
+        out.println("-----------------");
+        out.println("URL : " + url);
+        out.println("Méthode HTTP : " + httpMethod);
+        out.println();
+        out.println("outes enregistrées :");
+        for (Map.Entry<MethodMap, Method> entry : listMethods.entrySet()) {
+            out.println(entry.getKey()
+                + " -> "
+                + entry.getValue().getDeclaringClass().getSimpleName()
+                + "."
+                + entry.getValue().getName());
+        }
+    }
+
+    private void reponseJson(HttpServletResponse rep, Object retour)
+    throws IOException {
+        rep.setStatus(HttpServletResponse.SC_OK);
+        rep.setContentType("application/json");
+        rep.setCharacterEncoding("UTF-8");
+
+        ObjectMapper mapper = new ObjectMapper();
+
+        String json = mapper.writeValueAsString(retour);
+
+        PrintWriter out = rep.getWriter();
+        out.print(json);
+    }
+
+    private void reponseText(HttpServletResponse response,
+            Object retour) throws IOException {
+
+        response.setStatus(HttpServletResponse.SC_OK);
+        response.setContentType("text/plain;charset=UTF-8");
+        response.getWriter().println(retour == null ? "" : retour);
+    }
+
+    private void reponseVue(HttpServletRequest request,
+            HttpServletResponse response,
+            ViewModel ViewModel) throws ServletException, IOException {
+
+        if (ViewModel.getAttributes() != null) {
+            for (Map.Entry<String, Object> entry : ViewModel.getAttributes().entrySet()) {
+                request.setAttribute(entry.getKey(), entry.getValue());
+            }
+        }
+
+        String jsp = prefixe + ViewModel.getView() + suffixe;
+        System.out.println("Forward vers : " + jsp);
+
+        if (getServletContext().getResource(jsp) == null) {
+            throw new ServletException(
+                    "La vue JSP '" + jsp + "' est introuvable.\n"
+                            + "Vérifiez que le fichier existe dans : src/main/webapp" + jsp);
+        }
+
+        response.setStatus(HttpServletResponse.SC_OK);
+        forwardToJsp(request, response, jsp);
+    }
+
+    private void forwardToJsp(HttpServletRequest request,
+            HttpServletResponse response,
+            String jsp) throws ServletException, IOException {
+        RequestDispatcher dispatcher = getServletContext().getNamedDispatcher("jsp");
+        if (dispatcher == null) {
+            throw new ServletException("Le servlet JSP de Tomcat est introuvable");
+        }
+        HttpServletRequest jspRequest = new HttpServletRequestWrapper(request) {
+            @Override
+            public String getRequestURI() {
+                return getContextPath() + jsp;
+            }
+
+            @Override
+            public String getServletPath() {
+                return jsp;
+            }
+
+            @Override
+            public String getPathInfo() {
+                return null;
+            }
+        };
+        dispatcher.forward(jspRequest, response);
     }
 
     @Override 
