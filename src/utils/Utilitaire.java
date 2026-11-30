@@ -11,6 +11,7 @@ import java.util.Map;
 
 import annotation.UrlMap;
 
+
 public class Utilitaire {
 
     public List<Class<?>> getClasseAnnoter(String nomPackage, Class<? extends Annotation> annotation) throws Exception {
@@ -47,26 +48,29 @@ public class Utilitaire {
         return  classesAnnotees;
     }
 
-    public Map<String, Method> getMapping(String nomPackage, Class<? extends Annotation> annotation)
+    public Map<MethodMap, Method> getMappingMethod(String nomPackage, Class<? extends Annotation> annotation)
     throws Exception {
-        Map<String, Method> mapping = new HashMap<>();
+        Map<MethodMap, Method> mapping = new HashMap<>();
 
         List<Class<?>> classes = getClasseAnnoter(nomPackage,annotation);
 
         for(Class<?> classe : classes) {
             for(Method methode : classe.getMethods()) {
                 if(methode.isAnnotationPresent(UrlMap.class)) {
-                    String url = methode.getAnnotation(UrlMap.class).value();
-                    if(mapping.containsKey(url)) {
-                        Method met = mapping.get(url);
+                    MethodMap key = new MethodMap(methode.getAnnotation(UrlMap.class));
+                    if(mapping.containsKey(key)) {
+                        Method met = mapping.get(key);
                         throw new Exception(
-                            "URL "+url+" deja declarer dans "
-                            + met.getDeclaringClass().getName()+"."
-                            + met.getName()+ " et "
-                            +classe.getName()+"."+met.getName()
+                            "Route '" + key.getMethod() + " " + key.getUrl()
+                            + "' déjà déclarée dans "
+                            + met.getDeclaringClass().getName()
+                            + "." + met.getName()
+                            + " et "
+                            + classe.getName()
+                            + "." + methode.getName()
                         );
                     }
-                    mapping.put(url,methode);
+                    mapping.put(key,methode);
                 }
             }
         }
