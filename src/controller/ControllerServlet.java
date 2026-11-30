@@ -3,6 +3,7 @@ package controller;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.lang.reflect.Method;
+import java.lang.reflect.Parameter;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -77,12 +78,12 @@ public class ControllerServlet extends HttpServlet {
 
         try {
             Object controller = methode.getDeclaringClass().getDeclaredConstructor().newInstance();
-            Object retour = methode.invoke(controller);
+            Object retour = methode.invoke(controller, resolveArgument(methode,req,rep));
 
             if(methode.isAnnotationPresent(Json.class)) {
                 reponseJson(rep, retour);
             } else if(retour instanceof ViewModel) {
-                reponseVue(req, rep, null);
+                reponseVue(req, rep, (ViewModel)retour);
             } else {
                 reponseText(rep, retour);
             }
@@ -90,6 +91,56 @@ public class ControllerServlet extends HttpServlet {
             throw new ServletException(e);
         }
 
+    }
+
+    private  Object[] resolveArgument(Method methode, HttpServletRequest req, HttpServletResponse rep) 
+    throws Exception {
+        Parameter[] parameters = methode.getParameters();
+        Object[] arguments = new Object[parameters.length];
+
+        for(int index = 0; index < parameters.length; index++) {
+            Class<?> type = parameters[index].getType();
+            if(type == HttpServletRequest.class) {
+                arguments[index] = req;
+            } else if(type == HttpServletResponse.class) {
+                arguments[index] = rep;
+            } else {
+                String name = parameters[index].getName();
+                String value = req.getParameter(name);
+                arguments[index] = convertParameter(name,value,type);
+            }
+        }
+        return  arguments;
+    }
+
+    private Object convertParameter(String name, String value, Class<?> type) 
+    throws Exception {
+        if(value == null) {
+            if(type.isPrimitive()) {
+                throw new ServletException("Parametre obligatoire absent : "+name);
+            }
+            return null;
+        }
+        try {
+            if(type == String.class) {
+                return value;
+            }
+            if(type == int.class || type == Integer.class) {
+                return  Integer.valueOf(value);
+            }
+            if(type == long.class || type == Long.class) {
+                return Long.valueOf(value);
+            }
+            if(type == double.class || type == Double.class) {
+                return Double.valueOf(value);
+            }
+            if(type == boolean.class || type == Boolean.class) {
+                return  Boolean.valueOf(value);
+            }
+        } catch(NumberFormatException exception) {
+            throw new ServletException("Valeur invalide pour le paramètre " + name, exception);
+        }
+        throw new ServletException("Type de paramètre non supporté : " + type.getName());
     }
 
     private void routeNonTrouver(HttpServletResponse rep, String url, String httpMethod)
