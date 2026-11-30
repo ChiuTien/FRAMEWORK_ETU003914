@@ -6,25 +6,26 @@ import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
 
+import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import utils.MethodMap;
-import utils.Utilitaire;
 
 public class ControllerServlet extends HttpServlet {
 
     Map<MethodMap, Method> listMethods = new HashMap<>();
 
+    @SuppressWarnings("unchecked")
     @Override 
     public void init() throws ServletException {
-        String packageName = getServletConfig().getInitParameter("controller-package");
-        Utilitaire util = new Utilitaire();
-        try {
-            listMethods = util.getMappingMethod(packageName, annotation.Controller.class);
-        } catch (Exception e) {
-            throw new ServletException(e);
+        ServletContext context = getServletContext();
+        Object mapping = context.getAttribute("mapping");
+        if(mapping != null && mapping instanceof Map) {
+            listMethods = (Map<MethodMap, Method>) mapping;
+        } else {
+            listMethods = new HashMap<>();
         }
     }
 
