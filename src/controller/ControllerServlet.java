@@ -2,6 +2,8 @@ package controller;
 
 import java.io.IOException;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -34,6 +36,16 @@ public class ControllerServlet extends HttpServlet {
 
         prefixe = ServletUtil.prefixe(context.getInitParameter("prefixe"));
         suffixe = context.getInitParameter("suffixe");
+
+        String uploadPath = context.getInitParameter("upload-path");
+
+        if(uploadPath != null && !uploadPath.isBlank()) {
+            try {
+                Files.createDirectories(Path.of(uploadPath));
+            } catch(IOException exception) {
+                throw new ServletException("Impossible de creer le repertoire d'upload "+uploadPath,exception);
+            }
+        }
 
         if(prefixe == null || prefixe.isBlank()) {
             prefixe = "/WEB-INF/views/";
