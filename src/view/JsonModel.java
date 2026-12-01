@@ -4,7 +4,7 @@ public class JsonModel {
     private String code;
     private Object object;
 
-    public JsonModel(){
+    public JsonModel() {
     }
 
     public JsonModel(String code, Object object) {
