@@ -86,8 +86,13 @@ public class ControllerServlet extends HttpServlet {
 
         try {
             Object controller = methode.getDeclaringClass().getDeclaredConstructor().newInstance();
-            Object retour = methode.invoke(controller, ServletUtil.arguments(methode, req, rep));
-
+            Object[] arguments = ServletUtil.arguments(methode, req, rep);
+            Object retour;
+            try {
+                retour = methode.invoke(controller, arguments);
+            } finally {
+                ServletUtil.saveSession(arguments);
+            }
             if(methode.isAnnotationPresent(Json.class)) {
                 ServletUtil.json(rep, retour);
             } else if(retour instanceof ViewModel view) {
