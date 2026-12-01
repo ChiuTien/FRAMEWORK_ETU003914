@@ -9,16 +9,19 @@ import java.lang.reflect.Parameter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Collections;
 import java.util.Map;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import annotation.Authentification;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.http.Part;
 import utils.Mapfiles;
 import utils.MethodMap;
@@ -71,6 +74,35 @@ final class ServletUtil {
             }
         }
         return  result;
+    }
+
+    //Authentification
+    static boolean isAuthorized(Method method, HttpServletRequest req) {
+        Authentification auth = method.getAnnotation(Authentification.class);
+        if (auth == null) {
+            return true;
+        }
+        HttpSession session = req.getSession(false);
+        if (session == null) {
+            return false;
+        }
+        Class<?> requiredType = auth.value();
+        for (String name : Collections.list(session.getAttributeNames())) {
+            Object value = session.getAttribute(name);
+            if (value == null) {
+                continue;
+            }
+            if (requiredType == Object.class || requiredType.isInstance(value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static void unauthorized(HttpServletResponse rep) throws IOException {
+        rep.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        rep.setContentType("text/plain;charset=UTF-8");
+        rep.getWriter().println("Authentification requise");
     }
 
     private static  Object parameter(String name, String value, Class<?> type,

@@ -84,6 +84,11 @@ public class ControllerServlet extends HttpServlet {
             return;
         }
 
+        if(!ServletUtil.isAuthorized(methode, req)) {
+            ServletUtil.unauthorized(rep);
+            return;
+        }
+
         try {
             Object controller = methode.getDeclaringClass().getDeclaredConstructor().newInstance();
             Object[] arguments = ServletUtil.arguments(methode, req, rep);
