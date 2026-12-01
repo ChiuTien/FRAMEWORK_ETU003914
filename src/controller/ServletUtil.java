@@ -6,6 +6,9 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Parameter;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Map;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -16,6 +19,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.Part;
+import utils.Mapfiles;
 import utils.MethodMap;
 import view.ViewModel;
 
@@ -29,7 +34,7 @@ final class ServletUtil {
         } else if(!value.startsWith("/")) {
             value = "/"+value;
         }
-        return !value.endsWith("/") ? value : value + "/";
+        return value.endsWith("/") ? value : value + "/";
     }
 
     //A propos des arguments pour les fonctions
@@ -54,6 +59,10 @@ final class ServletUtil {
     private static  Object parameter(String name, String value, Class<?> type,
     HttpServletRequest req) throws ServletException {
         if(value == null) {
+            Object file = file(name, type, req);
+            if (file != null) {
+                return file;
+            }
             if(type.isPrimitive()) {
                 throw new ServletException("Parametre obligatoire absent: "+name);
             }
@@ -65,7 +74,7 @@ final class ServletUtil {
         }
         if(primitive(type)) {
             return primitive(name,value,type);
-        }
+        } 
         return object(name,type,req);
     }
 
@@ -135,7 +144,10 @@ final class ServletUtil {
 
                 Object converted;
 
-                if (value == null) {
+                Object file = file(name, fieldType, request);
+                if(file != null) {
+                    converted = file;
+                } else if (value == null) {
                     converted = objectIfPresent(name, fieldType, request);
                 } else {
                     converted = parameter(name, value, fieldType, request);
@@ -165,6 +177,43 @@ final class ServletUtil {
             out.println(entry.getKey() + " -> "
                     + entry.getValue().getDeclaringClass().getSimpleName()
                     + "." + entry.getValue().getName());
+        }
+    }
+
+    //Les uploads de fichier
+    private static Path uploadDirectory(HttpServletRequest request) throws ServletException {
+        String location = request.getServletContext().getInitParameter("upload-path");
+        if (location == null || location.isBlank()) {
+            throw new ServletException("Le paramètre de contexte 'upload-path' est absent");
+        }
+        return Path.of(location);
+    }
+
+    private static Object file(String name, Class<?> type, HttpServletRequest req)
+    throws ServletException {
+        if(type != Mapfiles.class) {
+            return  null;
+        }
+        try {
+            Part part = req.getPart(name);
+            if(part == null || part.getSubmittedFileName() == null
+            || part.getSubmittedFileName().isEmpty()) {
+                return  null;
+            }
+            String fileName = Paths.get(part.getSubmittedFileName()).getFileName().toString();
+            Path directory = uploadDirectory(req);
+            Files.createDirectories(directory);
+            Files.write(directory.resolve(fileName),part.getInputStream().readAllBytes());
+
+            Mapfiles file = new Mapfiles();
+            file.setFile(Files.readAllBytes(directory.resolve(fileName)));
+            file.setNom(fileName);
+            int extensionIndex = fileName.lastIndexOf('.');
+            file.setExtension(extensionIndex > 0 && extensionIndex < fileName.length() - 1 
+                    ? fileName.substring(extensionIndex + 1) : "" );
+            return  file;
+        } catch (IOException | IllegalStateException exception) {
+            throw new ServletException("Impossible d'enregistrer le fichier " + name,exception);        
         }
     }
 
