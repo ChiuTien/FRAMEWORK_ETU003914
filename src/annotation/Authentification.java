@@ -9,4 +9,6 @@ import java.lang.annotation.Target;
 @Target (ElementType.METHOD)
 public @interface  Authentification {
     Class<?> value() default Object.class;
+    String attributeRole() default "role";
+    String attributeRoleValue() default "admin";
 }

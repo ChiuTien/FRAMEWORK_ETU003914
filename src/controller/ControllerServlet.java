@@ -21,6 +21,8 @@ public class ControllerServlet extends HttpServlet {
 
     Map<MethodMap, Method> listMethods = new HashMap<>();
 
+    private final Map<Class<?>,Object> controllers =  new HashMap<>();
+
     private String prefixe;
     private String suffixe;
 
@@ -90,7 +92,7 @@ public class ControllerServlet extends HttpServlet {
         }
 
         try {
-            Object controller = methode.getDeclaringClass().getDeclaredConstructor().newInstance();
+            Object controller = controller(methode.getDeclaringClass());
             Object[] arguments = ServletUtil.arguments(methode, req, rep);
             Object retour;
             try {
@@ -109,6 +111,17 @@ public class ControllerServlet extends HttpServlet {
             throw new ServletException(e);
         }
 
+    }
+
+    private Object controller(Class<?> controllerClass) throws ReflectiveOperationException {
+        synchronized(controllers) {
+            Object isntance = controllers.get(controllerClass);
+            if(isntance == null) {
+                isntance = controllerClass.getDeclaredConstructor().newInstance();
+                controllers.put(controllerClass, isntance);
+            }
+            return isntance;
+        }
     }
 
     @Override 
