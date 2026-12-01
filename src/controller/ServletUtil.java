@@ -22,6 +22,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.Part;
 import utils.Mapfiles;
 import utils.MethodMap;
+import utils.Session;
 import view.ViewModel;
 
 final class ServletUtil {
@@ -37,17 +38,33 @@ final class ServletUtil {
         return value.endsWith("/") ? value : value + "/";
     }
 
+    //Session
+    static void saveSession(Object[] arguments) {
+        for (Object argument : arguments) {
+            if (argument instanceof Session session) {
+                session.save();
+                return;
+            }
+        }
+    }
+
     //A propos des arguments pour les fonctions
     static Object[] arguments(Method methode, HttpServletRequest req, HttpServletResponse rep)
     throws ServletException {
         Parameter[] parameters = methode.getParameters();
         Object[] result = new Object[parameters.length];
+        Session session = null;
         for(int i = 0; i < parameters.length; i++) {
             Class<?> type = parameters[i].getType();
             if(type == HttpServletRequest.class) {
                 result[i] = req;
             } else if(type == HttpServletResponse.class) {
                 result[i] = rep;
+            } else if(type == Session.class) {
+                if(session == null) {
+                    session = new Session(req.getSession());
+                }
+                result[i] = session;
             } else {
                 String name = parameters[i].getName();
                 result[i] = parameter(name, req.getParameter(name),type,req);
