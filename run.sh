@@ -18,6 +18,9 @@ mv FRAMEWORK_CHIU.jar /home/chiu/Documents/ITU/L3/S5/Mr_Naina/SPRINT/Perso/TestF
 
 echo "Deplacement reussi"
 
+cp lib/* /home/chiu/Documents/ITU/L3/S5/Mr_Naina/SPRINT/Perso/TestFramework_ETU003914/lib/
+cp lib/* /home/chiu/Documents/ITU/L3/S5/Mr_Naina/SPRINT/Perso/TestFramework_ETU003914/webapp/WEB-INF/lib/
+
 cd /home/chiu/Documents/ITU/L3/S5/Mr_Naina/SPRINT/Perso/TestFramework_ETU003914/
 
 ./deploy.sh 
